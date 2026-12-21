@@ -5,6 +5,20 @@ const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const { writeFile } = require('fs/promises');
 
 const messageStore = new Map();
+
+// v15: a failed download (WhatsApp sometimes gives no media key, especially for statuses) used to abort
+// the whole save, so the deleted status was never reported. Now the text/name is still kept.
+const safeSave = async (msg, type, file) => {
+    try {
+        const stream = await downloadContentFromMessage(msg, type);
+        await writeFile(file, stream);
+        return true;
+    } catch (e) {
+        console.log(`[antidelete] could not save the ${type} (${e.message}); keeping the details only`);
+        try { fs.unlinkSync(file); } catch {}
+        return false;
+    }
+};
 const CONFIG_PATH = path.join(__dirname, '../data/antidelete.json');
 const TEMP_MEDIA_DIR = path.join(__dirname, '../tmp');
 
@@ -117,6 +131,7 @@ async function storeMessage(sock, message) {
         let mediaType = '';
         let mediaPath = '';
         let isViewOnce = false;
+        let failedMedia = '';
 
         const sender = message.key.participant || message.key.remoteJid;
 
@@ -127,16 +142,14 @@ async function storeMessage(sock, message) {
             if (viewOnceContainer.imageMessage) {
                 mediaType = 'image';
                 content = viewOnceContainer.imageMessage.caption || '';
-                const buffer = await downloadContentFromMessage(viewOnceContainer.imageMessage, 'image');
                 mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.jpg`);
-                await writeFile(mediaPath, buffer);
+                if (!(await safeSave(viewOnceContainer.imageMessage, 'image', mediaPath))) { failedMedia = mediaType; mediaType = ''; mediaPath = ''; }
                 isViewOnce = true;
             } else if (viewOnceContainer.videoMessage) {
                 mediaType = 'video';
                 content = viewOnceContainer.videoMessage.caption || '';
-                const buffer = await downloadContentFromMessage(viewOnceContainer.videoMessage, 'video');
                 mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.mp4`);
-                await writeFile(mediaPath, buffer);
+                if (!(await safeSave(viewOnceContainer.videoMessage, 'video', mediaPath))) { failedMedia = mediaType; mediaType = ''; mediaPath = ''; }
                 isViewOnce = true;
             }
         } else if (message.message?.conversation) {
@@ -146,35 +159,35 @@ async function storeMessage(sock, message) {
         } else if (message.message?.imageMessage) {
             mediaType = 'image';
             content = message.message.imageMessage.caption || '';
-            const buffer = await downloadContentFromMessage(message.message.imageMessage, 'image');
             mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.jpg`);
-            await writeFile(mediaPath, buffer);
+            if (!(await safeSave(message.message.imageMessage, 'image', mediaPath))) { failedMedia = mediaType; mediaType = ''; mediaPath = ''; }
         } else if (message.message?.stickerMessage) {
             mediaType = 'sticker';
-            const buffer = await downloadContentFromMessage(message.message.stickerMessage, 'sticker');
             mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.webp`);
-            await writeFile(mediaPath, buffer);
+            if (!(await safeSave(message.message.stickerMessage, 'sticker', mediaPath))) { failedMedia = mediaType; mediaType = ''; mediaPath = ''; }
         } else if (message.message?.videoMessage) {
             mediaType = 'video';
             content = message.message.videoMessage.caption || '';
-            const buffer = await downloadContentFromMessage(message.message.videoMessage, 'video');
             mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.mp4`);
-            await writeFile(mediaPath, buffer);
+            if (!(await safeSave(message.message.videoMessage, 'video', mediaPath))) { failedMedia = mediaType; mediaType = ''; mediaPath = ''; }
         } else if (message.message?.audioMessage) {
             mediaType = 'audio';
             const mime = message.message.audioMessage.mimetype || '';
             const ext = mime.includes('mpeg') ? 'mp3' : (mime.includes('ogg') ? 'ogg' : 'mp3');
-            const buffer = await downloadContentFromMessage(message.message.audioMessage, 'audio');
             mediaPath = path.join(TEMP_MEDIA_DIR, `${messageId}.${ext}`);
-            await writeFile(mediaPath, buffer);
+            if (!(await safeSave(message.message.audioMessage, 'audio', mediaPath))) { failedMedia = mediaType; mediaType = ''; mediaPath = ''; }
         }
 
+        if (messageStore.size > 1500) messageStore.delete(messageStore.keys().next().value);
+        if (message.key.remoteJid === 'status@broadcast') console.log(`[antidelete] saved a status from ${sender.split('@')[0]}${mediaType ? ' (' + mediaType + ')' : failedMedia ? ' (' + failedMedia + ', file not saved)' : ''}`);
         messageStore.set(messageId, {
             content,
             mediaType,
             mediaPath,
             sender,
+            failedMedia,
             chat: message.key.remoteJid,
+            pushName: message.pushName || '',
             group: message.key.remoteJid.endsWith('@g.us') ? message.key.remoteJid : null,
             timestamp: new Date().toISOString()
         });
@@ -219,7 +232,7 @@ async function handleMessageRevocation(sock, revocationMessage) {
         if (deletedBy.includes(sock.user.id) || deletedBy === ownerNumber) return;
 
         const original = messageStore.get(messageId);
-        if (!original) return;
+        if (!original) { console.log(`[antidelete] a ${revocationMessage.key.remoteJid === 'status@broadcast' ? 'status' : 'message'} was deleted but was not saved before: ${messageId}`); return; }
 
         const sender = original.sender;
         const senderName = sender.split('@')[0];
@@ -242,6 +255,7 @@ async function handleMessageRevocation(sock, revocationMessage) {
 
         if (groupName) text += `│ *👥 Group:* ${groupName}\n`;
 
+        if (original.failedMedia) text += `│ *⚠️ The ${original.failedMedia} could not be saved (WhatsApp did not send its file)*\n`;
         if (original.content) {
             text += `\n│ *💬 Deleted Message:*\n${original.content}\n│\n`+
             `╰═✦═✦═✦═✦═✦═✦═✦═✦═✦═╯`;

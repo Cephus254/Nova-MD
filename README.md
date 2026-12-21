@@ -203,3 +203,6 @@ Repo: `Cephus254/Nova-MD` (private). Put the bot files in the repo (root, or one
 - LID ids from Baileys 7 are converted to phone-number ids when WhatsApp provides them.
 - `[send] could not reach your own chat. Tried: ...` is printed when even the fallback fails – send me that line.
 - `.autostatusviewon` works as an alias of `.autostatus on`.
+
+## v15.1
+- Anti-delete (Lucky engine): a failed media download no longer aborts the save, so deleted statuses/photos are still reported (with name + text/caption, and a note when the file itself was not received). Console lines: `[antidelete] saved a status from ...` and `... was deleted but was not saved before`.
