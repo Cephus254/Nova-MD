@@ -206,3 +206,8 @@ Repo: `Cephus254/Nova-MD` (private). Put the bot files in the repo (root, or one
 
 ## v15.1
 - Anti-delete (Lucky engine): a failed media download no longer aborts the save, so deleted statuses/photos are still reported (with name + text/caption, and a note when the file itself was not received). Console lines: `[antidelete] saved a status from ...` and `... was deleted but was not saved before`.
+
+## v15.2 – stops the repair loop
+- A server "bad session (500)" no longer wipes the encryption sessions (that created a loop: wipe -> cannot read messages -> more failures -> wipe). It just reconnects.
+- Self-repair runs at most 2 times per 6 hours, then prints what to do (delete `session/`, restart, link again) instead of looping.
+- The console now shows the Baileys version and identity on connect: `connected as 2547... (Baileys x.y.z, identity android|web)`.

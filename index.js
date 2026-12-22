@@ -271,7 +271,7 @@ async function start() {
       setTimeout(backupCreds, 15000).unref();
       pairpage.stop();
       pairpage.setOnline(true);
-      console.log(`[bot] ${settings.botName()} connected as ${num(sock.user.id)}`);
+      console.log(`[bot] ${settings.botName()} connected as ${num(sock.user.id)} (Baileys ${(() => { try { return JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'node_modules', '@whiskeysockets', 'baileys', 'package.json'), 'utf8')).version; } catch { return '?'; } })()}, identity ${config.ANDROID_IDENTITY && Browsers.android ? 'android' : 'web'})`);
       try {
         const self = jidNormalizedUser(sock.user.id);
         await sock.sendMessage(self, {
@@ -316,7 +316,8 @@ async function start() {
       }
       opened = false;
       pairpage.setOnline(false);
-      if ((code === 500 || code === DisconnectReason.badSession) && health.trouble('server said bad session (500)')) return;
+      // v15.2: a 500 from the server is NOT fixed by deleting our sessions (that made a loop). Just reconnect.
+      // The decrypt-failure counter in lib/health.js still repairs when messages really cannot be read.
       restart(`connection closed (code ${code})`);
     }
   });

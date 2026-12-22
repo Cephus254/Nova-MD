@@ -1,6 +1,6 @@
 {
   "name": "nova-md",
-  "version": "15.1.0",
+  "version": "15.2.0",
   "description": "NOVA-MD - a simple, fast WhatsApp bot built on Baileys (multi-device)",
   "main": "index.js",
   "scripts": {
