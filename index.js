@@ -159,6 +159,7 @@ async function start() {
   // Keep-alive: a heartbeat shows the bot as online, and a watchdog restarts the connection
   // if it has gone quiet (a half-dead connection never reports "close" by itself).
   let lastSignal = Date.now();
+  let lastPresence = 0;
   let opened = false;
   let ended = false;
   const restart = (why) => {
@@ -182,8 +183,11 @@ async function start() {
       return;
     }
     try {
-      if (config.ALWAYS_ONLINE) await sock.sendPresenceUpdate('available');
-      await sock.query({ tag: 'iq', attrs: { to: '@s.whatsapp.net', type: 'get', xmlns: 'w:p' }, content: [{ tag: 'ping', attrs: {} }] });
+      // v16: like KnightBot, no custom ping query (the library's own keep-alive does that). Only refresh presence.
+      if (config.ALWAYS_ONLINE && Date.now() - lastPresence > 4 * 60 * 1000) {
+        lastPresence = Date.now();
+        await sock.sendPresenceUpdate('available');
+      }
       lastSignal = Date.now();
     } catch {
       if (Date.now() - lastSignal > 4 * 60 * 1000) restart('connection stopped answering');
@@ -198,9 +202,9 @@ async function start() {
     lastEvent = Date.now();
   });
   const zombieCheck = setInterval(() => {
-    if (opened && !ended && Date.now() - lastEvent > 20 * 60 * 1000) {
+    if (opened && !ended && Date.now() - lastEvent > 60 * 60 * 1000) {
       lastEvent = Date.now();
-      restart('nothing received from WhatsApp for 20 minutes (stuck connection)');
+      restart('nothing received from WhatsApp for 60 minutes (stuck connection)');
     }
   }, 60 * 1000);
   zombieCheck.unref();
@@ -274,6 +278,9 @@ async function start() {
       console.log(`[bot] ${settings.botName()} connected as ${num(sock.user.id)} (Baileys ${(() => { try { return JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'node_modules', '@whiskeysockets', 'baileys', 'package.json'), 'utf8')).version; } catch { return '?'; } })()}, identity ${config.ANDROID_IDENTITY && Browsers.android ? 'android' : 'web'})`);
       try {
         const self = jidNormalizedUser(sock.user.id);
+        // v16: a reconnect is not news; tell the owner at most once per 30 minutes
+        if (Date.now() - (global.__lastOnlineNote || 0) < 30 * 60 * 1000) throw new Error('skip');
+        global.__lastOnlineNote = Date.now();
         await sock.sendMessage(self, {
           text:
             `✅ *${settings.botName()}* is online.\n` +
@@ -372,6 +379,11 @@ async function start() {
     for (const m of messages) {
       fixKey(m);
       names.remember(m);
+      if (m.key?.remoteJid === 'status@broadcast' && !m.key.fromMe && process.env.STATUS_DEBUG !== 'off') {
+        const who = String(m.key.participant || '?').split('@')[0];
+        if (m.message?.protocolMessage?.type === 0) console.log(`[status] DELETE by ${who} (${type})`);
+        else if (m.message) console.log(`[status] new from ${who} (${type}, ${Object.keys(m.message)[0]})`);
+      }
     }
     if (type !== 'notify') {
       // v13: "append" messages (arrived while reconnecting) were dropped, so a later delete had no copy.

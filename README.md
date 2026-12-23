@@ -211,3 +211,8 @@ Repo: `Cephus254/Nova-MD` (private). Put the bot files in the repo (root, or one
 - A server "bad session (500)" no longer wipes the encryption sessions (that created a loop: wipe -> cannot read messages -> more failures -> wipe). It just reconnects.
 - Self-repair runs at most 2 times per 6 hours, then prints what to do (delete `session/`, restart, link again) instead of looping.
 - The console now shows the Baileys version and identity on connect: `connected as 2547... (Baileys x.y.z, identity android|web)`.
+
+## v16 – what was copied from KnightBot (and why)
+- **Baileys 7.3.0.** KnightBot's package.json says `^v7.0.0-rc.9`, which installs the newest 7.x (7.3.0). rc.9 has no `Browsers.android`, 7.3.0 does, so Nova now really appears as an Android device after linking (WhatsApp only delivers view-once media to those). Needs Node 20+.
+- **Calmer connection.** No custom ping query (the library's own keep-alive does it); presence refresh every 4 min; "stuck connection" restart after 60 min instead of 20; the "NOVA-MD is online" note at most once per 30 minutes.
+- **Status log.** The console prints `[status] new from <number> (...)` and `[status] DELETE by <number>`. KnightBot itself has NO anti-delete for statuses (it returns before its anti-delete runs), so there is nothing to copy there; these lines show what WhatsApp really sends. Turn off with env `STATUS_DEBUG=off`.
