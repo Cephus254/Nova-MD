@@ -193,7 +193,7 @@ async function storeMessage(sock, message) {
         });
 
         // Anti-ViewOnce: forward immediately to owner if captured
-        if (isViewOnce && mediaType && fs.existsSync(mediaPath)) {
+        if (isViewOnce && mediaType && fs.existsSync(mediaPath) && !global.__novaViewOnceAuto) {
             try {
                 const ownerNumber = sock.user.id.split(':')[0] + '@s.whatsapp.net';
                 const senderName = sender.split('@')[0];

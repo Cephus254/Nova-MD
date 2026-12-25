@@ -3,6 +3,8 @@
 const antidelete = require('../lucky/commands/antidelete');
 const vv = require('../lucky/commands/viewonce');
 const vv2 = require('../lucky/commands/viewonce2');
+const viewonce = require('../lib/viewonce');
+const { jidNormalizedUser } = require('@whiskeysockets/baileys');
 
 module.exports = [
   {
@@ -22,7 +24,10 @@ module.exports = [
     category: 'Utility',
     desc: 'Reveal a view-once message (reply to it)',
     owner: true,
-    async run({ sock, m, args }) {
+    async run({ sock, m, from, args }) {
+      // v17: the copy saved when the view-once ARRIVED has its key; the quoted copy in a reply does not.
+      const hit = viewonce.fromQuoted(m);
+      if (hit) return void (await viewonce.send(sock, from, hit.item, hit.item.caption || '👁️ View-once'));
       await vv.execute(sock, m, args);
     },
   },
@@ -33,7 +38,12 @@ module.exports = [
     category: 'Utility',
     desc: 'Reveal a view-once message silently to your own chat (reply to it)',
     owner: true,
-    async run({ sock, m, args }) {
+    async run({ sock, m, from, args }) {
+      const hit = viewonce.fromQuoted(m);
+      if (hit) {
+        await viewonce.send(sock, jidNormalizedUser(sock.user.id), hit.item, hit.item.caption || '👁️ View-once');
+        return void (await sock.sendMessage(from, { delete: m.key }).catch(() => {}));
+      }
       await vv2.execute(sock, m, args);
     },
   },

@@ -43,7 +43,12 @@ const antidelete = require('./lib/antidelete');
 const activity = require('./lib/activity');
 const health = require('./lib/health');
 const names = require('./lib/names');
+const inbox = require('./lib/inbox');
+const viewonce = require('./lib/viewonce');
+const scheduler = require('./lib/scheduler');
+global.__nova = global.__nova || { reconnects: [], lastError: '' };
 const luckyAD = config.ENGINE === 'lucky' ? require('./lucky/commands/antidelete') : null;
+global.__novaViewOnceAuto = !!luckyAD; // Nova's own view-once forwarding replaces the one inside the Lucky anti-delete file
 const pairpage = require('./lib/pairpage');
 const statusLib = require('./lib/status');
 const mediaLib = require('./lib/media');
@@ -167,6 +172,7 @@ async function start() {
     ended = true;
     clearInterval(heartbeat);
     clearInterval(zombieCheck);
+    global.__nova.reconnects.push(Date.now());
     console.log(`[bot] ${why}. Reconnecting...`);
     try {
       sock.ev.removeAllListeners();
@@ -273,6 +279,7 @@ async function start() {
       lastSignal = Date.now();
       lastEvent = Date.now();
       setTimeout(backupCreds, 15000).unref();
+      scheduler.start(sock);
       pairpage.stop();
       pairpage.setOnline(true);
       console.log(`[bot] ${settings.botName()} connected as ${num(sock.user.id)} (Baileys ${(() => { try { return JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'node_modules', '@whiskeysockets', 'baileys', 'package.json'), 'utf8')).version; } catch { return '?'; } })()}, identity ${config.ANDROID_IDENTITY && Browsers.android ? 'android' : 'web'})`);
@@ -375,10 +382,40 @@ async function start() {
     if (k.remoteJid && k.remoteJid.endsWith('@lid') && k.remoteJidAlt) k.remoteJid = k.remoteJidAlt;
     if (k.participant && k.participant.endsWith('@lid') && k.participantAlt) k.participant = k.participantAlt;
   };
+  // Edited messages: send the owner "before / after" (setting .antiedit, default on).
+  const notifyEdit = async (id, edited, m) => {
+    if (!id || !store.getSetting('antiedit', true)) return;
+    const e = inbox.onEdit(id, edited?.message || edited, m);
+    if (!e) return;
+    const number = String(e.sender).split('@')[0].split(':')[0];
+    const where = e.chat?.endsWith('@g.us') ? await sock.groupMetadata(e.chat).then((g) => g.subject).catch(() => 'a group') : 'private chat';
+    await sock
+      .sendMessage(jidNormalizedUser(sock.user.id), {
+        text:
+          `✏️ *Edited message*\n👤 ${e.name ? e.name + ' ' : ''}@${number}\n💬 ${where}\n🕒 ${new Date().toLocaleString('en-GB', { timeZone: config.TIMEZONE, hour12: true })}\n\n` +
+          `*Before:* ${e.before === null ? '(was not saved)' : e.before || '(no text)'}\n*After:* ${e.after || '(no text)'}`,
+      })
+      .catch(() => {});
+  };
+  sock.ev.on('messages.update', (updates) => {
+    for (const u of updates || []) {
+      const ed = u.update?.message?.editedMessage?.message;
+      if (ed && !u.key?.fromMe && u.key?.remoteJid !== 'status@broadcast') notifyEdit(u.key.id, ed, { key: u.key });
+    }
+  });
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     for (const m of messages) {
       fixKey(m);
       names.remember(m);
+      try {
+        inbox.remember(m);
+        const pm = m.message?.protocolMessage;
+        if (pm?.type === 0) inbox.onDelete(m);
+        if (pm?.type === 14 && pm.editedMessage && !m.key.fromMe && m.key.remoteJid !== 'status@broadcast') notifyEdit(pm.key?.id, pm.editedMessage, m);
+        if (luckyAD) viewonce.onArrival(sock, m);
+      } catch (e) {
+        console.log('[extras]', e.message);
+      }
       if (m.key?.remoteJid === 'status@broadcast' && !m.key.fromMe && process.env.STATUS_DEBUG !== 'off') {
         const who = String(m.key.participant || '?').split('@')[0];
         if (m.message?.protocolMessage?.type === 0) console.log(`[status] DELETE by ${who} (${type})`);
@@ -540,6 +577,7 @@ async function start() {
           console.log('[in] ignored: bot is in private mode and this sender is not allowed');
           continue;
         }
+        if (isGroup && !m.key.fromMe && !isOwner && scheduler.isQuiet()) continue;
         if (cmd.owner && !isOwner) return void (await reply('👑 Owner only command.'));
         if (cmd.group && !isGroup) return void (await reply('👥 This command works in groups only.'));
 
@@ -569,6 +607,7 @@ async function start() {
           startedAt,
         });
       } catch (e) {
+        global.__nova.lastError = String(e?.message || e).slice(0, 120);
         console.error('[message]', e);
       }
     }
@@ -593,6 +632,7 @@ process.on('unhandledRejection', (e) => {
   // "bad-request" comes from WhatsApp refusing a retry for a message the bot could not decrypt
   // (usually one sent while the bot was offline). It is harmless, so keep the log short.
   if (e && e.message === 'bad-request') return console.log('[bot] skipped one message it could not decrypt (harmless)');
+  global.__nova.lastError = String(e?.message || e).slice(0, 120);
   console.error('[unhandledRejection]', e);
 });
 process.on('uncaughtException', (e) => console.error('[uncaughtException]', e));

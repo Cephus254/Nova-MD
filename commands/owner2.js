@@ -78,7 +78,7 @@ module.exports = [
       const choice = (args[0] || '').toLowerCase();
       const now = store.getSetting('antiviewonce', true);
       if (!['on', 'off'].includes(choice)) {
-        return reply(`Usage: ${prefix}antiviewonce on | off\nCurrently: *${now ? 'on' : 'off'}*\n\n(It only works while ${prefix}antidelete is on.)`);
+        return reply(`Usage: ${prefix}antiviewonce on | off\nCurrently: *${now ? 'on' : 'off'}*\n\n(Sends every view-once you receive to your own chat the moment it arrives.)`);
       }
       store.setSetting('antiviewonce', choice === 'on');
       await reply(`👁️ Anti-view-once is now *${choice}*.`);
