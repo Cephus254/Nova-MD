@@ -1,37 +1,92 @@
 # NOVA-MD
 
-A WhatsApp bot for Node.js, built to run on small free hosts such as Katabump. It links to your own WhatsApp account with a pairing code (no QR scan needed) and answers commands in any chat.
+A WhatsApp bot for Node.js, built to run on small free hosts such as Katabump. It links to your own WhatsApp account with a pairing code....
 
 > Unofficial. It is not made or endorsed by WhatsApp. Using bots on a personal number can put the number at risk, so use it at your own risk.
-
-## What it does
-- **Menu and tools:** 120+ commands: downloaders (songs, video, TikTok, Instagram), stickers, text effects, translate, weather, group tools and more.
-- **Anti-delete:** sends deleted messages and statuses to your own chat, with the sender's name and time.
-- **View-once saver:** keeps view-once photos and videos and sends them to your own chat. `.vv` and `.vv2` reveal one on request.
-- **Edit alerts, deleted list, daily report, quiet hours** for the owner.
-- **Pairing page:** a small web page on the bot's own server for linking with a code.
-- **Self-update:** the owner can update the bot from this repo with `.update`.
-
-## Quick start (Katabump or any Node host)
-1. Use Node 20 or newer.
-2. Upload these files to the main folder (`index.js` must be at the top level), then start the server. It installs what it needs.
-3. Set your owner number in the host's variables (`OWNER_NUMBER`) and open the bot's address in a browser to link with the pairing code.
-4. Send `.menu` to yourself.
-
-## Settings
-Set as environment variables on your host (or edit `set.js`):
-
-| Variable | Meaning |
-| --- | --- |
-| `OWNER_NUMBER` | Your number, digits only, with country code |
-| `OWNER_NAME` | Name shown in the menu |
-| `PREFIX` | Command prefix (default `.`) |
-| `MODE` | `public` or `private` |
-| `TIMEZONE` | For times in reports (default `Africa/Nairobi`) |
-| `GITHUB_REPO`, `GITHUB_TOKEN` | Only for `.update` from a private repo |
 
 ## Keep private
 Never share or upload the `session/` folder or any `creds.json`. They are the login to your WhatsApp account.
 
 ## Credits
-Built on [Baileys](https://github.com/WhiskeySockets/Baileys). Written with Claude.
+Built on [Baileys](https://github.com/WhiskeySockets/Baileys). Written with Claude & CEPHUSGAMING
+
+## Hi there , I am Cephus 👋🏽
+
+<p align="center">
+  <a href="https://github.com/Cephus254">
+    <img src="assets/hero-banner.png" alt="Cephus - Full-Stack Developer Am in training though 🙃" width="100%" />
+  </a>
+</p>
+
+## ⚡ Featured Work & Projects
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <a href="https://github.com/Cephus254/motion-canvas">
+        <img src="assets/card-motion-canvas.png" alt="Motion Canvas" width="100%" />
+      </a>
+      <h3>Motion Canvas</h3>
+      <p>Dynamic programmatic video generator.</p>
+      <code>Open Source</code>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://github.com/Cephus254/devforge">
+        <img src="assets/card-devforge.png" alt="DevForge" width="100%" />
+      </a>
+      <h3>DevForge</h3>
+      <p>AI-assisted code builder and deployment toolkit.</p>
+      <code>Next.js</code>
+    </td>
+    <td width="33%" valign="top">
+      <a href="https://github.com/Cephus254/webcore-ui">
+        <img src="assets/card-webcore-ui.png" alt="WebCore UI" width="100%" />
+      </a>
+      <h3>WebCore UI</h3>
+      <p>High-performance Tailwind component library.</p>
+      <code>TypeScript</code>
+    </td>
+  </tr>
+</table>
+
+## Tech Stack & Tools
+
+<p>
+  <img src="https://img.shields.io/badge/JavaScript-0d1117?style=for-the-badge&logo=javascript&logoColor=2dd4bf" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/TypeScript-0d1117?style=for-the-badge&logo=typescript&logoColor=2dd4bf" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/React-0d1117?style=for-the-badge&logo=react&logoColor=2dd4bf" alt="React" />
+  <img src="https://img.shields.io/badge/Next.js-0d1117?style=for-the-badge&logo=nextdotjs&logoColor=2dd4bf" alt="Next.js" />
+  <img src="https://img.shields.io/badge/Node.js-0d1117?style=for-the-badge&logo=nodedotjs&logoColor=2dd4bf" alt="Node.js" />
+  <img src="https://img.shields.io/badge/Python-0d1117?style=for-the-badge&logo=python&logoColor=2dd4bf" alt="Python" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-0d1117?style=for-the-badge&logo=tailwindcss&logoColor=2dd4bf" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Docker-0d1117?style=for-the-badge&logo=docker&logoColor=2dd4bf" alt="Docker" />
+  <img src="https://img.shields.io/badge/PostgreSQL-0d1117?style=for-the-badge&logo=postgresql&logoColor=2dd4bf" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/AWS-0d1117?style=for-the-badge&logo=amazonaws&logoColor=2dd4bf" alt="AWS" />
+</p>
+
+## Dynamic GitHub Stat widgets
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="https://github-readme-stats.vercel.app/api?username=Cephus254&show_icons=true&theme=tokyonight&hide_border=true&bg_color=0d1117" alt="GitHub Stats" width="100%" />
+    </td>
+    <td width="33%" valign="top">
+      <img src="https://github-readme-stats.vercel.app/api/top-langs/?username=Cephus254&layout=compact&theme=tokyonight&hide_border=true&bg_color=0d1117" alt="Top Languages" width="100%" />
+    </td>
+    <td width="33%" valign="top">
+      <img src="https://github-readme-streak-stats.herokuapp.com/?user=Cephus254&theme=tokyonight&hide_border=true&background=0d1117" alt="GitHub Streak" width="100%" />
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary><strong>📌 Quick Bio & Links</strong></summary>
+
+  <br/>
+
+  - 🛠️ Focus: Full-stack web apps, APIs, and clean UI
+  - 🌍 Location: Nairobi, Kenya (EAT)
+  - 📫 Reach out: [GitHub](https://github.com/Cephus254) ·
+
+</details>
