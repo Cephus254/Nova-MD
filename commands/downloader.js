@@ -1,11 +1,9 @@
 const config = require('../set');
 const { fetchMedia, fetchLinks, fetchImageLinks } = require('../lib/resolve');
 const yt = require('../lib/ytsearch');
-const ytdlp = require('../lib/ytdlp');
 const { getJson, getBuffer } = require('../lib/http');
 
 const MB = 1024 * 1024;
-const MAX_SONG_MIN = Number(process.env.MAX_SONG_MINUTES || 20);
 const MAX_VIDEO_MIN = Number(process.env.MAX_VIDEO_MINUTES || 10);
 const MAX_BUSY = 3;
 let busy = 0;
@@ -55,48 +53,53 @@ async function ytFile(kind, info) {
   } catch (e) {
     console.error('[youtube] download sources failed:', e.message);
   }
-  try {
-    const r = await ytdlp.download(info.url, kind, { maxMB: Math.min(maxMB, 60) });
-    const audioType = r.ext === 'm4a' || r.ext === 'mp4' ? 'audio/mp4' : 'audio/mpeg';
-    return { buffer: r.buffer, contentType: kind === 'audio' ? audioType : 'video/mp4', via: 'yt-dlp' };
-  } catch (e) {
-    console.error('[youtube] yt-dlp failed:', e.message);
-  }
   throw userError('YouTube would not give me that file (all download sources failed).');
 }
 
 const audioMime = (ct) => (/mp4|m4a|aac/i.test(ct) ? 'audio/mp4' : /ogg|opus/i.test(ct) ? 'audio/ogg; codecs=opus' : 'audio/mpeg');
 
+// Song: looks the track up on Deezer (free, no key) and sends its official
+// 30-second preview. Light on the server: one small search + one ~500 KB file.
 async function song(ctx) {
   const { sock, from, m, args, reply, prefix } = ctx;
-  if (!args.length) return reply(`🎵 Usage: ${prefix}song <song name or YouTube link>\nExample: ${prefix}song Burna Boy Last Last`);
+  const q = args.join(' ').trim();
+  if (!q) return reply(`🎵 Usage: ${prefix}song <song name and artist>\nExample: ${prefix}song Burna Boy Last Last`);
 
   await guarded(ctx, async () => {
-    let info;
+    let t;
     try {
-      info = await resolveYt(args);
-    } catch {
-      throw userError('I could not find that song. Check the spelling or send a YouTube link.');
+      const data = await getJson(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=5`, { timeout: 15000 });
+      t = (data.data || []).find((x) => x.preview);
+    } catch (e) {
+      console.error('[song] deezer search:', e.message);
+      throw userError('The music search is not answering right now. Try again in a moment.');
     }
-    if (info.seconds && info.seconds > MAX_SONG_MIN * 60) {
-      throw userError(`That track is ${info.duration} long. The limit is ${MAX_SONG_MIN} minutes.`);
-    }
+    if (!t) throw userError('I could not find that song. Try the song name plus the artist.');
 
+    const mins = t.duration ? `${Math.floor(t.duration / 60)}:${String(t.duration % 60).padStart(2, '0')}` : '';
     const card =
-      `🎵 *${info.title}*\n` +
-      (info.author ? `👤 ${info.author}\n` : '') +
-      (info.duration ? `⏱️ ${info.duration}\n` : '') +
-      (info.views ? `👁️ ${info.views}\n` : '') +
-      `\n_Downloading audio..._`;
-    if (info.thumbnail) await sock.sendMessage(from, { image: { url: info.thumbnail }, caption: card }, { quoted: m }).catch(() => reply(card));
+      `🎵 *${t.title}*\n` +
+      `👤 ${t.artist?.name || 'Unknown'}\n` +
+      (t.album?.title ? `💿 ${t.album.title}\n` : '') +
+      (mins ? `⏱️ Full song: ${mins}\n` : '') +
+      `\n_Sending a 30-second preview._`;
+    const cover = t.album?.cover_big || t.album?.cover_medium;
+    if (cover) await sock.sendMessage(from, { image: { url: cover }, caption: card }, { quoted: m }).catch(() => reply(card));
     else await reply(card);
 
-    const file = await ytFile('audio', info);
+    let file;
+    try {
+      file = await getBuffer(t.preview, { maxBytes: 5 * MB, timeout: 30000 });
+    } catch (e) {
+      console.error('[song] preview download:', e.message);
+      throw userError('Found the song but could not load its preview.');
+    }
     await sock.sendMessage(
       from,
-      { audio: file.buffer, mimetype: audioMime(file.contentType), fileName: `${safeName(info.title)}.mp3`, ptt: false },
+      { audio: file.buffer, mimetype: 'audio/mpeg', fileName: `${safeName(t.title)} (preview).mp3`, ptt: false },
       { quoted: m }
     );
+    if (t.link) await reply(`🎧 Full song: ${t.link}\n_Lyrics: ${prefix}lyrics ${t.title} ${t.artist?.name || ''}_`);
   });
 }
 
@@ -230,34 +233,51 @@ async function lyrics(ctx) {
   const q = args.join(' ').trim();
   if (!q) return reply(`📝 Usage: ${prefix}lyrics <song name and artist>`);
 
+  const fmt = (sec) => (sec ? `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}` : '');
+  let t = null;
+  let art = null;
+
+  // 1) LRCLIB (free, open). Only the song details are used, not the lyrics text.
   try {
-    const data = await getJson(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=1`, { timeout: 15000 });
-    const t = data.results?.[0];
-    if (!t) return reply(`❌ I could not find "${q}". Try adding the artist name.`);
-
-    const search = encodeURIComponent(`${t.trackName} ${t.artistName}`);
-    const mins = t.trackTimeMillis ? `${Math.floor(t.trackTimeMillis / 60000)}:${String(Math.floor((t.trackTimeMillis % 60000) / 1000)).padStart(2, '0')}` : '';
-    const caption =
-      `📝 *${t.trackName}*\n` +
-      `👤 ${t.artistName}\n` +
-      (t.collectionName ? `💿 ${t.collectionName}\n` : '') +
-      (t.releaseDate ? `📅 ${t.releaseDate.slice(0, 4)}\n` : '') +
-      (mins ? `⏱️ ${mins}\n` : '') +
-      `\n🔗 *Read the lyrics:*\nhttps://genius.com/search?q=${search}\n` +
-      (t.trackViewUrl ? `\n🍎 Listen: ${t.trackViewUrl}\n` : '') +
-      `\n_Lyrics are copyrighted, so I link to them instead of copying them._\n_Want the song? Send ${prefix}song ${t.trackName} ${t.artistName}_`;
-
-    const art = t.artworkUrl100 ? t.artworkUrl100.replace('100x100', '600x600') : null;
-    if (art) await sock.sendMessage(from, { image: { url: art }, caption }, { quoted: m }).catch(() => reply(caption));
-    else await reply(caption);
+    const list = await getJson(`https://lrclib.net/api/search?q=${encodeURIComponent(q)}`, {
+      timeout: 15000,
+      headers: { 'user-agent': 'NOVA-MD/17 (https://github.com/Cephus254/Nova-MD)' },
+    });
+    const r = Array.isArray(list) ? list[0] : null;
+    if (r) t = { title: r.trackName || r.name, artist: r.artistName, album: r.albumName, secs: r.duration, instrumental: r.instrumental };
   } catch (e) {
-    console.error('[lyrics]', e.message);
-    await reply('❌ Could not look that song up right now. Try again in a moment.');
+    console.error('[lyrics] lrclib:', e.message);
   }
+
+  // 2) Fallback + cover picture: Deezer
+  try {
+    const d = await getJson(`https://api.deezer.com/search?q=${encodeURIComponent(t ? `${t.title} ${t.artist}` : q)}&limit=1`, { timeout: 15000 });
+    const x = d.data?.[0];
+    if (x) {
+      art = x.album?.cover_big || null;
+      if (!t) t = { title: x.title, artist: x.artist?.name, album: x.album?.title, secs: x.duration };
+    }
+  } catch (e) {
+    console.error('[lyrics] deezer:', e.message);
+  }
+
+  if (!t) return reply(`❌ I could not find "${q}". Try adding the artist name.`);
+
+  const search = encodeURIComponent(`${t.title} ${t.artist}`);
+  const caption =
+    `📝 *${t.title}*\n` +
+    `👤 ${t.artist}\n` +
+    (t.album ? `💿 ${t.album}\n` : '') +
+    (t.secs ? `⏱️ ${fmt(t.secs)}\n` : '') +
+    (t.instrumental ? `🎼 Instrumental (no lyrics)\n` : `\n🔗 *Read the lyrics:*\nhttps://genius.com/search?q=${search}\n`) +
+    `\n_Lyrics are copyrighted, so I link to them instead of copying them._\n_Want to hear it? Send ${prefix}song ${t.title} ${t.artist}_`;
+
+  if (art) await sock.sendMessage(from, { image: { url: art }, caption }, { quoted: m }).catch(() => reply(caption));
+  else await reply(caption);
 }
 
 module.exports = [
-  { name: 'song', aliases: ['play', 'music', 'audio', 'ytmp3'], category: 'Media', desc: 'Download a song as audio', async run(c) { await song({ ...c, commandName: 'song' }); } },
+  { name: 'song', aliases: ['play', 'music', 'audio', 'ytmp3'], category: 'Media', desc: 'Find a song and get a 30-second preview', async run(c) { await song({ ...c, commandName: 'song' }); } },
   { name: 'ytvideo', aliases: ['video', 'ytmp4', 'playvid'], category: 'Media', desc: 'Download a YouTube video', async run(c) { await ytvideo({ ...c, commandName: 'ytvideo' }); } },
   { name: 'tiktok', aliases: ['tt', 'tiktokdl'], category: 'Media', desc: 'Download a TikTok (no watermark)', async run(c) { await tiktok({ ...c, commandName: 'tiktok' }); } },
   { name: 'tiktokaudio', aliases: ['tta', 'ttmp3'], category: 'Media', desc: 'Get the sound of a TikTok', async run(c) { await tiktok({ ...c, commandName: 'tiktokaudio' }, true); } },
