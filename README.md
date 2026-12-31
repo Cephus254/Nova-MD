@@ -13,12 +13,6 @@ Built on [Baileys](https://github.com/WhiskeySockets/Baileys). Written with Clau
 
 ## Hi there , I am Cephus 👋🏽
 
-<p align="center">
-  <a href="https://github.com/Cephus254">
-    <img src="assets/hero-banner.png" alt="Cephus - Full-Stack Developer Am in training though 🙃" width="100%" />
-  </a>
-</p>
-
 ## ⚡ Featured Work & Projects
 
 <table>
