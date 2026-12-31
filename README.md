@@ -1,3 +1,4 @@
+<a href="https://git.io/typing-svg"><img src="https://readme-typing-svg.demolab.com?font=Orbitron&weight=700&pause=1000&color=C0C0C0&width=435&lines=Hi+%F0%9F%91%8B%F0%9F%8F%BD+welcome+to+my+github+page+;%40+CEPHUSGAMING+" alt="Typing SVG" /></a>
 # NOVA-MD
 
 A WhatsApp bot for Node.js, built to run on small free hosts such as Katabump. It links to your own WhatsApp account with a pairing code....
